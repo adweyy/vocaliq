@@ -13,17 +13,16 @@ import {
 import Logo from '../components/Logo'
 import MouseGlow from '../components/MouseGlow'
 import ColorBlobs from '../components/ColorBlobs'
+// ColorBlobs kept as subtle ambient layer under hyperspace
 
 const EASE = [0.16, 1, 0.3, 1]
 
-// ─── Liquid Cursor ───────────────────────────────────────
+// ─── Cursor (dot only, no ring) ──────────────────────────
 function LiquidCursor() {
-  const x = useMotionValue(-200)
-  const y = useMotionValue(-200)
-  const dotX = useSpring(x, { stiffness: 900, damping: 45 })
-  const dotY = useSpring(y, { stiffness: 900, damping: 45 })
-  const ringX = useSpring(x, { stiffness: 100, damping: 16 })
-  const ringY = useSpring(y, { stiffness: 100, damping: 16 })
+  const x    = useMotionValue(-200)
+  const y    = useMotionValue(-200)
+  const dotX = useSpring(x, { stiffness: 700, damping: 38 })
+  const dotY = useSpring(y, { stiffness: 700, damping: 38 })
 
   useEffect(() => {
     const move = (e) => { x.set(e.clientX); y.set(e.clientY) }
@@ -32,35 +31,99 @@ function LiquidCursor() {
   }, [])
 
   return (
-    <>
-      <motion.div className="fixed z-[9999] pointer-events-none w-2.5 h-2.5 rounded-full bg-[#635bff]"
-        style={{ x: dotX, y: dotY, translateX: '-50%', translateY: '-50%', mixBlendMode: 'difference' }} />
-      <motion.div className="fixed z-[9999] pointer-events-none w-11 h-11 rounded-full border border-[#635bff]/60"
-        style={{ x: ringX, y: ringY, translateX: '-50%', translateY: '-50%' }} />
-    </>
+    <motion.div
+      className="fixed z-[9999] pointer-events-none w-3 h-3 rounded-full bg-[#635bff]"
+      style={{ x: dotX, y: dotY, translateX: '-50%', translateY: '-50%', mixBlendMode: 'difference' }}
+    />
   )
 }
 
-// ─── Genie Reveal (synchronized.studio scroll effect) ────
-function GenieReveal({ children, className = '' }) {
+// ─── 3D Fly-In Reveal (Shopify flythrough style) ─────────
+function FlyReveal({ children, className = '' }) {
   const ref = useRef(null)
   const { scrollYProgress } = useScroll({
     target: ref,
-    offset: ['start end', 'center center'],
+    offset: ['start end', 'center 65%'],
   })
-  const scaleY  = useTransform(scrollYProgress, [0, 1], [0.05, 1])
-  const scaleX  = useTransform(scrollYProgress, [0, 0.55, 1], [0.4, 1.04, 1])
-  const opacity = useTransform(scrollYProgress, [0, 0.18], [0, 1])
-  const rawBlur = useTransform(scrollYProgress, [0, 0.5], [12, 0])
-  const filter  = useTransform(rawBlur, v => `blur(${v}px)`)
+  const opacity = useTransform(scrollYProgress, [0, 0.28], [0, 1])
+  const y       = useTransform(scrollYProgress, [0, 1], [72, 0])
+  const rotateX = useTransform(scrollYProgress, [0, 1], [28, 0])
+  const scale   = useTransform(scrollYProgress, [0, 1], [0.86, 1])
 
   return (
-    <div ref={ref} className={className}>
-      <motion.div style={{ scaleY, scaleX, opacity, filter, transformOrigin: 'bottom center' }}>
+    <div ref={ref} className={className} style={{ perspective: '1100px', perspectiveOrigin: 'center 80%' }}>
+      <motion.div style={{ opacity, y, rotateX, scale, transformOrigin: 'center bottom' }}>
         {children}
       </motion.div>
     </div>
   )
+}
+
+// ─── Hyperspace Canvas (Josh Puckett style) ───────────────
+function HyperspaceCanvas() {
+  const ref = useRef(null)
+
+  useEffect(() => {
+    const canvas = ref.current
+    const ctx    = canvas.getContext('2d')
+    let raf
+
+    const resize = () => { canvas.width = canvas.offsetWidth; canvas.height = canvas.offsetHeight }
+    resize()
+    window.addEventListener('resize', resize)
+
+    const NUM = 180
+    const stars = Array.from({ length: NUM }, () => makestar(canvas))
+    function makestar(c) {
+      const angle = Math.random() * Math.PI * 2
+      return {
+        angle,
+        r: Math.random() * 2,          // start near center
+        speed: 0.6 + Math.random() * 1.8,
+        size:  0.5 + Math.random() * 1.2,
+        alpha: 0.3 + Math.random() * 0.5,
+        hue:   220 + Math.random() * 80, // blue-purple range
+      }
+    }
+
+    function draw() {
+      const W = canvas.width, H = canvas.height
+      const cx = W / 2, cy = H / 2
+
+      // Fade trail
+      ctx.fillStyle = 'rgba(0,0,0,0)'
+      ctx.clearRect(0, 0, W, H)
+
+      stars.forEach(s => {
+        const prevR = s.r
+        s.r += s.speed * (0.5 + s.r * 0.012) // accelerate as they go further
+
+        const x1 = cx + Math.cos(s.angle) * prevR
+        const y1 = cy + Math.sin(s.angle) * prevR
+        const x2 = cx + Math.cos(s.angle) * s.r
+        const y2 = cy + Math.sin(s.angle) * s.r
+
+        const alpha = Math.min(s.alpha, s.r / 60)
+        ctx.beginPath()
+        ctx.moveTo(x1, y1)
+        ctx.lineTo(x2, y2)
+        ctx.strokeStyle = `hsla(${s.hue},80%,75%,${alpha})`
+        ctx.lineWidth = s.size * (0.5 + s.r / 300)
+        ctx.stroke()
+
+        // Reset when off screen
+        const maxR = Math.sqrt(cx * cx + cy * cy) + 50
+        if (s.r > maxR) Object.assign(s, makestar(canvas), { r: 1 })
+      })
+
+      raf = requestAnimationFrame(draw)
+    }
+    draw()
+
+    return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', resize) }
+  }, [])
+
+  return <canvas ref={ref} className="absolute inset-0 w-full h-full opacity-30" />
 }
 
 // ─── Galaxy Canvas ────────────────────────────────────────
@@ -382,7 +445,7 @@ export default function Landing() {
 
       {/* ── Hero ── */}
       <section className="flex-1 flex flex-col items-center justify-center px-6 text-center pt-20 pb-28 relative min-h-[90vh]">
-        <div className="absolute inset-0 pointer-events-none"><ColorBlobs /></div>
+        <div className="absolute inset-0 pointer-events-none overflow-hidden"><HyperspaceCanvas /><ColorBlobs /></div>
 
         <motion.div className="relative z-10 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#f0efff] text-[#635bff] text-xs font-semibold mb-7 border border-[#e0defb]"
           initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}
@@ -467,15 +530,15 @@ export default function Landing() {
       {/* ── How it works ── */}
       <section id="how" className="border-t border-[#e6ebf1] bg-[#f6f9fc] py-24 px-6">
         <div className="max-w-4xl mx-auto">
-          <GenieReveal>
+          <FlyReveal>
             <div className="text-center mb-16">
               <span className="label block mb-3">How it works</span>
               <h2 className="text-3xl md:text-4xl font-bold text-[#0a2540] tracking-tight">From recording to report<br />in under a minute</h2>
             </div>
-          </GenieReveal>
+          </FlyReveal>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {STEPS.map((s, i) => (
-              <GenieReveal key={s.n}>
+              <FlyReveal key={s.n}>
                 <GlowTiltCard>
                   <div className="bg-white rounded-2xl p-7 h-full">
                     <div className="flex items-center gap-3 mb-5">
@@ -488,7 +551,7 @@ export default function Landing() {
                     <p className="text-sm text-[#425466] leading-relaxed">{s.desc}</p>
                   </div>
                 </GlowTiltCard>
-              </GenieReveal>
+              </FlyReveal>
             ))}
           </div>
         </div>
@@ -497,18 +560,18 @@ export default function Landing() {
       {/* ── 8 Metrics ── */}
       <section className="bg-[#07070f] py-24 px-6">
         <div className="max-w-5xl mx-auto">
-          <GenieReveal>
+          <FlyReveal>
             <div className="text-center mb-16">
               <span className="text-xs font-bold tracking-widest uppercase text-[#635bff] block mb-3">What we measure</span>
               <h2 className="text-3xl md:text-4xl font-bold text-white tracking-tight">8 metrics. One score.<br />Infinite improvement.</h2>
               <p className="text-white/35 mt-4 max-w-sm mx-auto text-sm leading-relaxed">Most people have no idea what makes them sound unconfident. We show you exactly what to fix.</p>
             </div>
-          </GenieReveal>
+          </FlyReveal>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {FEATURES.map((f) => (
-              <GenieReveal key={f.label}>
+              <FlyReveal key={f.label}>
                 <MetricCard {...f} />
-              </GenieReveal>
+              </FlyReveal>
             ))}
           </div>
         </div>
@@ -519,24 +582,24 @@ export default function Landing() {
         <GalaxyCanvas />
         <div className="relative z-10 max-w-4xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-10 text-center">
           {[['8','Metrics analyzed'],['<5s','To get results'],['100pt','Scoring scale'],['Free','Always']].map(([val, label]) => (
-            <GenieReveal key={label}>
+            <FlyReveal key={label}>
               <div>
                 <div className="text-4xl md:text-5xl font-bold text-white mb-2" style={{ textShadow: '0 0 24px rgba(139,92,246,0.9)' }}>{val}</div>
                 <div className="text-sm text-white/45">{label}</div>
               </div>
-            </GenieReveal>
+            </FlyReveal>
           ))}
         </div>
       </section>
 
       {/* ── Testimonials marquee ── */}
       <section id="reviews" className="bg-[#040410] py-24 overflow-hidden">
-        <GenieReveal className="px-6 mb-14">
+        <FlyReveal className="px-6 mb-14">
           <div className="text-center">
             <span className="text-xs font-bold tracking-widest uppercase text-[#635bff] block mb-3">Testimonials</span>
             <h2 className="text-3xl md:text-4xl font-bold text-white tracking-tight">People who stopped saying "um"</h2>
           </div>
-        </GenieReveal>
+        </FlyReveal>
         <div className="flex flex-col gap-5">
           <Marquee items={REVIEWS} dir={1} />
           <Marquee items={[...REVIEWS].reverse()} dir={-1} />
@@ -546,12 +609,12 @@ export default function Landing() {
       {/* ── Everything Included ── */}
       <section className="border-t border-[#e6ebf1] bg-white py-24 px-6">
         <div className="max-w-4xl mx-auto">
-          <GenieReveal>
+          <FlyReveal>
             <div className="text-center mb-16">
               <span className="label block mb-3">Everything included</span>
               <h2 className="text-3xl md:text-4xl font-bold text-[#0a2540] tracking-tight">Everything you need.<br />Nothing you don't.</h2>
             </div>
-          </GenieReveal>
+          </FlyReveal>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-2xl mx-auto">
             {[
               'Full 8-metric speech breakdown',
@@ -563,12 +626,12 @@ export default function Landing() {
               'Calm-down breathing exercise built in',
               '100% free to use',
             ].map((item) => (
-              <GenieReveal key={item}>
+              <FlyReveal key={item}>
                 <div className="flex items-center gap-3 p-4 rounded-xl border border-[#e6ebf1] bg-[#f6f9fc]/60">
                   <CheckCircle size={15} className="text-[#635bff] flex-shrink-0" />
                   <span className="text-sm text-[#0a2540]">{item}</span>
                 </div>
-              </GenieReveal>
+              </FlyReveal>
             ))}
           </div>
         </div>
@@ -578,22 +641,22 @@ export default function Landing() {
       <section className="relative overflow-hidden py-28 px-6 text-center" style={{ background: 'linear-gradient(135deg,#635bff,#a855f7)' }}>
         <div className="absolute inset-0 opacity-15"
           style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '48px 48px' }} />
-        <GenieReveal>
+        <FlyReveal>
           <h2 className="text-4xl md:text-5xl font-bold text-white mb-5 tracking-tight relative z-10">
             Ready to sound<br />like you mean it?
           </h2>
-        </GenieReveal>
-        <GenieReveal>
+        </FlyReveal>
+        <FlyReveal>
           <p className="text-white/65 text-lg mb-10 relative z-10">No sign-up. No credit card. Just record and go.</p>
-        </GenieReveal>
-        <GenieReveal>
+        </FlyReveal>
+        <FlyReveal>
           <div className="relative z-10 inline-block">
             <MagneticButton withBurst onClick={() => setTimeout(() => navigate('/prepare'), 390)}
               className="bg-white text-[#635bff] font-bold text-base py-4 px-10 rounded-xl shadow-xl inline-flex items-center gap-2">
               Start for free <ChevronRight size={18} />
             </MagneticButton>
           </div>
-        </GenieReveal>
+        </FlyReveal>
       </section>
 
       {/* ── Footer ── */}

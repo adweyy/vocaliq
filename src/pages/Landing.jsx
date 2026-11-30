@@ -38,21 +38,23 @@ function LiquidCursor() {
   )
 }
 
-// ─── 3D Fly-In Reveal (Shopify flythrough style) ─────────
+// ─── 3D Fly-In Reveal (Shopify flythrough — very visible) ─
 function FlyReveal({ children, className = '' }) {
   const ref = useRef(null)
   const { scrollYProgress } = useScroll({
     target: ref,
-    offset: ['start end', 'center 65%'],
+    offset: ['start end', 'center 60%'],
   })
-  const opacity = useTransform(scrollYProgress, [0, 0.28], [0, 1])
-  const y       = useTransform(scrollYProgress, [0, 1], [72, 0])
-  const rotateX = useTransform(scrollYProgress, [0, 1], [28, 0])
-  const scale   = useTransform(scrollYProgress, [0, 1], [0.86, 1])
+  const opacity = useTransform(scrollYProgress, [0, 0.3], [0, 1])
+  const y       = useTransform(scrollYProgress, [0, 1], [120, 0])
+  const rotateX = useTransform(scrollYProgress, [0, 1], [48, 0])
+  const scale   = useTransform(scrollYProgress, [0, 1], [0.72, 1])
+  const rawBlur = useTransform(scrollYProgress, [0, 0.4], [8, 0])
+  const filter  = useTransform(rawBlur, v => `blur(${v}px)`)
 
   return (
-    <div ref={ref} className={className} style={{ perspective: '1100px', perspectiveOrigin: 'center 80%' }}>
-      <motion.div style={{ opacity, y, rotateX, scale, transformOrigin: 'center bottom' }}>
+    <div ref={ref} className={className} style={{ perspective: '900px', perspectiveOrigin: 'center 70%' }}>
+      <motion.div style={{ opacity, y, rotateX, scale, filter, transformOrigin: 'center bottom' }}>
         {children}
       </motion.div>
     </div>
@@ -123,7 +125,7 @@ function HyperspaceCanvas() {
     return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', resize) }
   }, [])
 
-  return <canvas ref={ref} className="absolute inset-0 w-full h-full opacity-30" />
+  return <canvas ref={ref} className="absolute inset-0 w-full h-full opacity-60" />
 }
 
 // ─── Galaxy Canvas ────────────────────────────────────────
@@ -358,31 +360,37 @@ function MetricCard({ icon: Icon, label, desc, color }) {
   )
 }
 
-// ─── Testimonial Marquee ──────────────────────────────────
-function Marquee({ items, dir = 1 }) {
-  const doubled = [...items, ...items]
+// ─── Review Tilt Card ────────────────────────────────────
+function ReviewCard({ name, role, avatar, text }) {
+  const ref = useRef(null)
+  const [t, setT]       = useState({ rx: 0, ry: 0 })
+  const [hovered, setH] = useState(false)
+
   return (
-    <div className="overflow-hidden py-1">
-      <motion.div className="flex gap-5" style={{ width: 'max-content' }}
-        animate={{ x: dir > 0 ? ['0%', '-50%'] : ['-50%', '0%'] }}
-        transition={{ duration: 36, repeat: Infinity, ease: 'linear' }}>
-        {doubled.map((r, i) => (
-          <div key={i} className="w-[320px] flex-shrink-0 p-6 rounded-2xl"
-            style={{ background: 'linear-gradient(145deg,#1a1030,#0d0d1a)', border: '1px solid rgba(99,91,255,0.2)' }}>
-            <div className="flex gap-0.5 mb-3">
-              {Array(5).fill(0).map((_, j) => <Star key={j} size={12} className="text-[#f59e0b]" fill="#f59e0b" />)}
-            </div>
-            <p className="text-sm text-white/65 leading-relaxed mb-5">"{r.text}"</p>
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-full border border-[#635bff]/40 bg-[#635bff]/15 flex items-center justify-center text-xs font-bold text-[#a78bfa]">{r.avatar}</div>
-              <div>
-                <div className="text-sm font-semibold text-white">{r.name}</div>
-                <div className="text-xs text-white/35">{r.role}</div>
-              </div>
-            </div>
+    <div ref={ref}
+      onMouseMove={e => { const r = ref.current.getBoundingClientRect(); setT({ rx: -((e.clientY-r.top)/r.height-0.5)*14, ry: ((e.clientX-r.left)/r.width-0.5)*14 }) }}
+      onMouseEnter={() => setH(true)}
+      onMouseLeave={() => { setT({ rx:0, ry:0 }); setH(false) }}
+      className="p-[1px] rounded-2xl h-full transition-all duration-300"
+      style={{
+        background: hovered ? 'linear-gradient(135deg,#635bff,#a855f7)' : 'linear-gradient(135deg,#2a1f4e,#1a1030)',
+        boxShadow: hovered ? '0 0 40px rgba(99,91,255,0.4)' : '0 0 0 rgba(0,0,0,0)',
+        transform: `perspective(600px) rotateX(${t.rx}deg) rotateY(${t.ry}deg)`,
+        transition: 'transform 0.2s ease, box-shadow 0.3s ease, background 0.3s ease',
+      }}>
+      <div className="rounded-2xl p-6 h-full flex flex-col" style={{ background: 'rgba(10,8,28,0.95)' }}>
+        <div className="flex gap-0.5 mb-4">
+          {Array(5).fill(0).map((_, j) => <Star key={j} size={13} className="text-[#f59e0b]" fill="#f59e0b" />)}
+        </div>
+        <p className="text-sm text-white/70 leading-relaxed flex-1 mb-5">"{text}"</p>
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-full border border-[#635bff]/40 bg-[#635bff]/15 flex items-center justify-center text-xs font-bold text-[#a78bfa]">{avatar}</div>
+          <div>
+            <div className="text-sm font-semibold text-white">{name}</div>
+            <div className="text-xs text-white/35">{role}</div>
           </div>
-        ))}
-      </motion.div>
+        </div>
+      </div>
     </div>
   )
 }
@@ -592,17 +600,22 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* ── Testimonials marquee ── */}
-      <section id="reviews" className="bg-[#040410] py-24 overflow-hidden">
-        <FlyReveal className="px-6 mb-14">
-          <div className="text-center">
-            <span className="text-xs font-bold tracking-widest uppercase text-[#635bff] block mb-3">Testimonials</span>
-            <h2 className="text-3xl md:text-4xl font-bold text-white tracking-tight">People who stopped saying "um"</h2>
+      {/* ── Testimonials 2×2 tilt grid ── */}
+      <section id="reviews" className="bg-[#040410] py-24 px-6">
+        <div className="max-w-4xl mx-auto">
+          <FlyReveal>
+            <div className="text-center mb-14">
+              <span className="text-xs font-bold tracking-widest uppercase text-[#635bff] block mb-3">Testimonials</span>
+              <h2 className="text-3xl md:text-4xl font-bold text-white tracking-tight">People who stopped saying "um"</h2>
+            </div>
+          </FlyReveal>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {REVIEWS.slice(0, 4).map((r) => (
+              <FlyReveal key={r.name}>
+                <ReviewCard {...r} />
+              </FlyReveal>
+            ))}
           </div>
-        </FlyReveal>
-        <div className="flex flex-col gap-5">
-          <Marquee items={REVIEWS} dir={1} />
-          <Marquee items={[...REVIEWS].reverse()} dir={-1} />
         </div>
       </section>
 

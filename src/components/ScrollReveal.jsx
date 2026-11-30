@@ -1,54 +1,43 @@
-import { useEffect, useRef, useState } from 'react'
+import { motion } from 'framer-motion'
 
 /**
- * Wraps children and animates them into view when they enter the viewport.
- * Uses a spring cubic-bezier for a "genie" pop-up feel.
+ * Wraps children and springs them into view when they enter the viewport.
+ * Uses Framer Motion — works reliably with Vite + Tailwind v4.
  *
  * Props:
- *   delay   - ms offset before animation starts (use for stagger effects)
+ *   delay   - seconds offset before animation starts (use for stagger)
  *   from    - 'bottom' | 'left' | 'right'
  *   className - forwarded to the wrapper div
  */
 export default function ScrollReveal({ children, delay = 0, from = 'bottom', className = '' }) {
-  const ref = useRef(null)
-  const [visible, setVisible] = useState(false)
+  const hidden = {
+    opacity: 0,
+    y:      from === 'bottom' ? 48  : 0,
+    x:      from === 'left'   ? -48 : from === 'right' ? 48 : 0,
+    scaleY: from === 'bottom' ? 0.94 : 1,
+  }
 
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const obs = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setVisible(true)
-          obs.disconnect()
-        }
-      },
-      { threshold: 0.1, rootMargin: '0px 0px -32px 0px' }
-    )
-    obs.observe(el)
-    return () => obs.disconnect()
-  }, [])
-
-  const hiddenTransform = {
-    bottom: 'translateY(52px) scaleY(0.94)',
-    left:   'translateX(-52px)',
-    right:  'translateX(52px)',
-  }[from]
+  const visible = {
+    opacity: 1,
+    y: 0,
+    x: 0,
+    scaleY: 1,
+    transition: {
+      duration: 0.65,
+      delay,
+      ease: [0.16, 1, 0.3, 1],
+    },
+  }
 
   return (
-    <div
-      ref={ref}
+    <motion.div
       className={className}
-      style={{
-        opacity: visible ? 1 : 0,
-        transform: visible ? 'translateY(0) scaleY(1) translateX(0)' : hiddenTransform,
-        transition: `opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1) ${delay}ms,
-                     transform 0.65s cubic-bezier(0.16, 1, 0.3, 1) ${delay}ms`,
-        transformOrigin: 'bottom center',
-        willChange: 'transform, opacity',
-      }}
+      initial={hidden}
+      whileInView={visible}
+      viewport={{ once: true, margin: '-32px' }}
+      style={{ transformOrigin: 'bottom center' }}
     >
       {children}
-    </div>
+    </motion.div>
   )
 }

@@ -150,31 +150,6 @@
   }
 }
 
-/* ── UI Effect Keyframes ──────────────────────────────── */
-
-/* Word-by-word hero reveal */
-@keyframes word-up {
-  from { opacity: 0; transform: translateY(28px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-
-/* Button ripple on click */
-@keyframes btn-ripple {
-  from { transform: scale(0); opacity: 0.5; }
-  to   { transform: scale(22); opacity: 0; }
-}
-
-/* Particle burst on CTA click */
-@keyframes particle-fly {
-  0%   { transform: translate(0, 0) scale(1); opacity: 1; }
-  100% { transform: translate(var(--tx), var(--ty)) scale(0); opacity: 0; }
-}
-
-/* Expanding ring on CTA click */
-@keyframes ring-pop {
-  0%   { transform: translate(-50%, -50%) scale(0); opacity: 0.7; }
-  100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
-}
 
 @theme inline {
   --font-heading: var(--font-sans);
